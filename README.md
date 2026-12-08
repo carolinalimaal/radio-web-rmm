@@ -56,6 +56,20 @@ A rádio fica nesse mesmo endereço (o túnel aponta para o Nginx).
 - Desligar só o túnel: `docker compose --profile publico stop tunel`.
 - Derrubar tudo, túnel incluído: `docker compose --profile publico down` (sem o `--profile publico`, o túnel continua de pé).
 
+## Medição de bitrate e consumo de banda
+
+Com a rádio no ar, mede as 4 versões ao mesmo tempo (mesmo trecho de música):
+
+```bash
+python3 medicao/bitrate.py                  # 60 s em http://localhost:8000
+python3 medicao/bitrate.py --segundos 120   # medição mais longa
+python3 medicao/bitrate.py --url https://palavras-aleatorias.trycloudflare.com
+```
+
+Mostra, para cada versão, o **bitrate real** (bytes × 8 ÷ tempo) comparado ao nominal, o
+**consumo por hora** de um ouvinte e a **banda de saída do servidor** para 1, 10, 50 e 100
+ouvintes. O resultado também é salvo em `medicao/resultados/` (CSV).
+
 ## Por que é "ao vivo"
 
 - A fonte usa `-re`: o FFmpeg lê o áudio **na velocidade real** de reprodução, e não o mais rápido possível.

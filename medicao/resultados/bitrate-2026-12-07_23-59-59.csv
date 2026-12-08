@@ -1,0 +1,5 @@
+versao;nominal_kbps;real_kbps;acima_nominal_pct;mb_por_hora;bytes;duracao_s;servidor_1_ouvintes_mbps;servidor_10_ouvintes_mbps;servidor_50_ouvintes_mbps;servidor_100_ouvintes_mbps
+MP3 128 · Icecast;128;127,7;-0,2;57,5;1916928;120,06;0,13;1,28;6,39;12,77
+AAC 128 · HLS;128;144,1;12,6;64,8;2124964;117,98;0,14;1,44;7,20;14,41
+AAC 64 · HLS;64;73,0;14,1;32,8;1076488;117,98;0,07;0,73;3,65;7,30
+AAC 32 · HLS;32;38,7;20,8;17,4;570016;117,98;0,04;0,39;1,93;3,87
