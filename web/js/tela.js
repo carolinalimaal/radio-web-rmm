@@ -5,6 +5,7 @@ const selo = document.getElementById('selo');
 const estado = document.getElementById('estado');
 const atual = document.getElementById('atual');
 const banda = document.getElementById('banda');
+const buffer = document.getElementById('buffer');
 
 // Botão Ouvir/Parar e selo "AO VIVO"
 export function mostrarLigado(ligado) {
@@ -15,6 +16,7 @@ export function mostrarLigado(ligado) {
     mostrarEstado('PARADO');
     mostrarQualidade('—');
     mostrarBanda(null);
+    mostrarBuffer(null);
   }
 }
 
@@ -26,6 +28,11 @@ export function mostrarEstado(texto) {
 // Linha "Tocando": qualidade em reprodução
 export function mostrarQualidade(texto) {
   atual.textContent = texto;
+}
+
+// Linha "Buffer": segundos de áudio já baixados que ainda faltam tocar (null = sem dado)
+export function mostrarBuffer(seg) {
+  buffer.textContent = seg == null ? '—' : seg.toFixed(1).replace('.', ',') + ' s';
 }
 
 // Linha "Banda estimada" (recebe bits por segundo; null = sem estimativa)

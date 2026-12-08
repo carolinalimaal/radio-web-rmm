@@ -4,20 +4,31 @@
 //                              (Safari/iPhone), HLS nativo do próprio navegador.
 // Rádio ao vivo não tem pausa: "Parar" desconecta e "Ouvir" reconecta no ponto atual.
 import * as tela from './tela.js';
+import * as historico from './historico.js';
 import { hlsSuportado, hlsAtivo, iniciarHls, trocarQualidadeHls, encerrarHls } from './hls-player.js';
 
 const MP3 = '/radio.mp3';
 const HLS_MESTRE = '/hls/master.m3u8';
+// Nome de cada modo no histórico (o mesmo da tabela do experimento)
+const MODOS = { auto: 'Automático', 128: 'AAC 128 fixo', 64: 'AAC 64 fixo', 32: 'AAC 32 fixo', mp3: 'MP3 Icecast' };
 
 const audio = document.getElementById('audio');
 let tocando = false;
 let escolha = 'auto';   // última qualidade pedida (usada na nova tentativa)
 let tentativa = null;   // temporizador da nova tentativa quando a rádio está fora do ar
+let foraDoArDesde = null;   // evita repetir o aviso a cada nova tentativa
 
 export const estaTocando = () => tocando;
 
 // ---- Ligar / desligar -------------------------------------------------------
+
+// "Ouvir" pedido pelo ouvinte: começa uma sessão nova no histórico
 export function ouvir(q) {
+  historico.novaSessao(MODOS[q]);
+  conectar(q);
+}
+
+function conectar(q) {
   desconectar();
   tocando = true;
   escolha = q;
@@ -25,6 +36,7 @@ export function ouvir(q) {
   if (q === 'mp3') {
     audio.src = MP3 + '?t=' + Date.now();   // evita reaproveitar conexão/cache antigos
     tela.mostrarQualidade('MP3 128 kbps · Icecast');
+    historico.qualidade('MP3 128 kbps', 128);
     audio.play().catch(() => {});
   } else if (hlsSuportado()) {
     iniciarHls(audio, HLS_MESTRE, q, foraDoAr);
@@ -32,7 +44,12 @@ export function ouvir(q) {
     // HLS nativo: o navegador adapta sozinho e não informa a qualidade.
     // Para fixar uma qualidade, usamos direto a playlist daquela versão.
     audio.src = q === 'auto' ? HLS_MESTRE : `/hls/${q}k/index.m3u8`;
-    tela.mostrarQualidade(q === 'auto' ? 'automática (decidida pelo navegador)' : `AAC ${q} kbps`);
+    if (q === 'auto') {
+      tela.mostrarQualidade('automática (decidida pelo navegador)');
+    } else {
+      tela.mostrarQualidade(`AAC ${q} kbps`);
+      historico.qualidade(`AAC ${q} kbps`, Number(q));
+    }
     audio.play().catch(() => {});
   }
 
@@ -43,6 +60,7 @@ export function ouvir(q) {
 export function parar() {
   tocando = false;
   desconectar();
+  historico.fecharSessao();
   tela.mostrarLigado(false);
 }
 
@@ -51,6 +69,7 @@ export function trocarQualidade(q) {
   if (!tocando) return;               // parado: vale no próximo "Ouvir"
   if (hlsAtivo() && q !== 'mp3') {
     escolha = q;
+    historico.novaSessao(MODOS[q], true);   // continua tocando: mantém a qualidade atual
     trocarQualidadeHls(q);            // HLS -> HLS: sem reconectar
   } else {
     ouvir(q);                         // envolve MP3 ou HLS nativo: reconecta
@@ -67,18 +86,43 @@ function desconectar() {
   audio.load();
 }
 
-// Rádio fora do ar (ex.: fonte ainda não começou): tenta de novo em 5 s
+// Rádio fora do ar (ex.: conexão caiu, fonte ainda não começou): tenta de novo em 5 s
 function foraDoAr() {
   if (!tocando) return;
   tela.mostrarEstado('Rádio fora do ar, tentando de novo…');
+  historico.travou('conexão caiu');   // se já estava tocando, conta como travamento
+  if (!foraDoArDesde) {
+    foraDoArDesde = Date.now();
+    historico.aviso('Rádio fora do ar, tentando reconectar a cada 5 s');
+  }
   clearTimeout(tentativa);
-  tentativa = setTimeout(() => { if (tocando) ouvir(escolha); }, 5000);
+  tentativa = setTimeout(() => { if (tocando) conectar(escolha); }, 5000);
 }
 
 // ---- Eventos do elemento <audio> ---------------------------------------------
-audio.onplaying = () => { if (tocando) tela.mostrarEstado('TOCANDO'); };
-audio.onwaiting = () => { if (tocando) tela.mostrarEstado('CARREGANDO…'); };
+// Começou ou voltou a tocar: fim de um eventual travamento
+audio.onplaying = () => {
+  if (!tocando) return;
+  tela.mostrarEstado('TOCANDO');
+  foraDoArDesde = null;
+  historico.tocando();
+};
+// Parou por falta de dados (buffer vazio): travamento
+audio.onwaiting = () => {
+  if (!tocando) return;
+  tela.mostrarEstado('CARREGANDO…');
+  historico.travou();
+};
 // Pausa vinda do sistema (fone Bluetooth, tela de bloqueio): vira "Parar".
 audio.onpause = () => { if (tocando && audio.paused) parar(); };
 // Erro no MP3 ou no HLS nativo (no hls.js, os erros chegam pelo evento ERROR dele)
 audio.onerror = () => { if (tocando && !hlsAtivo()) foraDoAr(); };
+
+// ---- Buffer -------------------------------------------------------------------
+// Quanto áudio já baixado ainda falta tocar: fim do trecho baixado - posição atual.
+// Vale para MP3 e HLS. Se chega a zero, o áudio trava.
+setInterval(() => {
+  if (!tocando) return;
+  const b = audio.buffered;
+  tela.mostrarBuffer(b.length ? Math.max(0, b.end(b.length - 1) - audio.currentTime) : 0);
+}, 1000);

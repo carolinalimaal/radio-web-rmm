@@ -2,6 +2,7 @@
 // O hls.js baixa as playlists e os segmentos de 2 s, mede a banda a cada download
 // e, no modo automático, escolhe a maior versão (128/64/32 kbps) que a rede suporta.
 import { mostrarQualidade, mostrarBanda } from './tela.js';
+import * as historico from './historico.js';
 
 let hls = null;   // instância do hls.js (só existe enquanto toca HLS)
 
@@ -25,6 +26,12 @@ export function iniciarHls(audio, urlMestre, q, aoErroFatal) {
   hls.on(Hls.Events.LEVEL_SWITCHED, (_, dados) => {
     const kbps = nominal(hls.levels[dados.level]);
     mostrarQualidade(`AAC ${kbps} kbps` + (hls.autoLevelEnabled ? ' (automática)' : ''));
+    historico.qualidade(`AAC ${kbps} kbps`, kbps);
+  });
+
+  // Segmento baixado: soma os bytes recebidos (consumo de banda)
+  hls.on(Hls.Events.FRAG_LOADED, (_, dados) => {
+    historico.bytes(dados.frag.stats.loaded);
   });
 
   // Erros fatais (servidor fora, playlist inexistente) vão para quem chamou.

@@ -4,11 +4,14 @@
 //   main.js       -> controles da página
 //   player.js     -> Ouvir/Parar; escolhe entre MP3, HLS pelo hls.js ou HLS nativo
 //   hls-player.js -> tudo do hls.js (qualidade, eventos, banda estimada)
+//   historico.js  -> travamentos, trocas de qualidade e resumo (evidência do experimento)
 //   tela.js       -> atualiza o que aparece na página
 import { ouvir, parar, estaTocando, trocarQualidade } from './player.js';
+import { baixarCsv } from './historico.js';
 
 const botao = document.getElementById('botao');
 const seletor = document.getElementById('qualidade');
 
 botao.onclick = () => (estaTocando() ? parar() : ouvir(seletor.value));
 seletor.onchange = () => trocarQualidade(seletor.value);
+document.getElementById('baixar').onclick = baixarCsv;

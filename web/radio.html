@@ -35,9 +35,33 @@
       <dl class="info">
         <dt>Tocando</dt>
         <dd id="atual">—</dd>
+        <dt>Buffer</dt>
+        <dd id="buffer">—</dd>
         <dt>Banda estimada</dt>
         <dd id="banda">—</dd>
       </dl>
+
+      <!-- Histórico: evidência do experimento -->
+      <section class="historico">
+        <h2>
+          Histórico
+          <button id="baixar" class="discreto">Baixar CSV</button>
+        </h2>
+        <!-- Resumo da sessão atual (uma sessão = um modo do seletor) -->
+        <dl class="info">
+          <dt>Travamentos</dt>
+          <dd id="r-travamentos">—</dd>
+          <dt>Tempo travado</dt>
+          <dd id="r-travado">—</dd>
+          <dt>Trocas de bitrate</dt>
+          <dd id="r-trocas">—</dd>
+          <dt>Bitrate médio</dt>
+          <dd id="r-bitrate">—</dd>
+          <dt>Dados recebidos</dt>
+          <dd id="r-dados">—</dd>
+        </dl>
+        <ol id="historico"></ol>
+      </section>
 
       <audio id="audio" preload="none"></audio>
     </div>
