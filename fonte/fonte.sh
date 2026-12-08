@@ -9,6 +9,9 @@
 #       - MP3 128 kbps contínuo, enviado ao Icecast (rádio clássica);
 #       - HLS com 3 versões AAC (128, 64 e 32 kbps), gravado em $HLS_DIR.
 #     Como sai tudo do mesmo processo, as versões ficam sincronizadas.
+#  3. Para medir a latência, mistura à música um bip curto a cada 10 s
+#     e começa a transmissão num minuto cheio do relógio: o bip n sai
+#     exatamente no instante n·10 s (às :00, :10, :20 ... de cada minuto).
 # =====================================================================
 set -u
 ICECAST=${ICECAST_HOST:-icecast}:8000
@@ -20,10 +23,28 @@ MOUNT=${MOUNT:-radio.mp3}
 HLS_DIR=${HLS_DIR:-/hls}     # pasta compartilhada com o Nginx
 SEG=2                        # duração de cada segmento HLS (s)
 JANELA=6                     # segmentos listados na playlist (os antigos são apagados)
+BIP_VOLUME=${BIP_VOLUME:-0.1}   # volume do bip de latência (0 = sem bip; 1 = volume máximo)
 # Para testar sem servidor: SAIDA=arquivo.mp3 bash fonte.sh (grava 20 s)
 SAIDA=${SAIDA:-icecast://source:${SENHA}@${ICECAST}/${MOUNT}}
 
 log() { echo "[fonte $(date +%H:%M:%S)] $*"; }
+
+# Dorme até o próximo minuto cheio do relógio (ex.: 22:15:00.000)
+esperar_minuto_cheio() {
+    local ms=$(( $(date +%s%N) / 1000000 ))        # agora, em milissegundos
+    local espera=$(( 60000 - ms % 60000 ))         # quanto falta para o minuto virar
+    log "Aguardando o minuto cheio ($(( espera / 1000 )) s) para alinhar os bips ao relógio..."
+    sleep "$(( espera / 1000 )).$(printf '%03d' $(( espera % 1000 )))"
+}
+
+# Bip de latência (fórmula do som, em função do tempo t do áudio, em segundos):
+#   m = mod(t,10)                       posição dentro do intervalo de 10 s
+#   lt(m,0.12)                          toca só nos primeiros 120 ms de cada intervalo
+#   sin(PI*m/0.12)                      envelope suave (sobe e desce, sem estalo)
+#   2000+300*mod(floor(t/10),6)         frequência do bip n: 2000, 2300, 2600, 2900, 3200, 3500 Hz
+#                                       (identifica o segundo do minuto: :00 -> 2000 Hz, :50 -> 3500 Hz)
+#   Máximo de 3500 Hz porque o AAC 32 kbps corta as frequências acima de ~4 kHz.
+BIP="${BIP_VOLUME}*lt(mod(t\,10)\,0.12)*sin(PI*mod(t\,10)/0.12)*sin(2*PI*(2000+300*mod(floor(t/10)\,6))*t)"
 
 # 1) Monta a playlist -------------------------------------------------
 montar_playlist() {
@@ -67,9 +88,12 @@ while true; do
     rm -rf "${HLS_DIR:?}"/*
     mkdir -p "$HLS_DIR"/128k "$HLS_DIR"/64k "$HLS_DIR"/32k
 
+    esperar_minuto_cheio
     log "Transmitindo em http://localhost:8000/${MOUNT} (MP3 ${BITRATE})"
     log "HLS em $HLS_DIR/master.m3u8 (AAC 128/64/32 kbps, segmentos de ${SEG} s)"
+    log "Bip de latência a cada 10 s (volume ${BIP_VOLUME})"
     #  Entrada: playlist em loop, em tempo real.
+    #  aevalsrc: gera o bip; amix: soma o bip à música (normalize=0: não abaixa o volume da música)
     #  asplit: 4 cópias idênticas do áudio -> [mp3] [a128] [a64] [a32]
     #  Saída 1: [mp3] -> MP3 -> Icecast
     #  Saída 2: [a128] [a64] [a32] -> AAC -> HLS
@@ -78,7 +102,9 @@ while true; do
     #    delete_segments: apaga os segmentos que saíram da janela
     ffmpeg -nostdin -loglevel warning \
         -re -stream_loop -1 -f concat -safe 0 -i "$CACHE/playlist.txt" \
-        -filter_complex "[0:a]asplit=4[mp3][a128][a64][a32]" \
+        -filter_complex "aevalsrc=exprs=${BIP}:sample_rate=44100:channel_layout=stereo[bip];
+                         [0:a][bip]amix=inputs=2:duration=first:normalize=0,
+                         asplit=4[mp3][a128][a64][a32]" \
         \
         -map "[mp3]" -c:a libmp3lame -b:a "$BITRATE" \
         -content_type audio/mpeg -ice_name "Radio Web UFPA" \
