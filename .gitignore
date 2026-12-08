@@ -1,3 +1,4 @@
 .env
 musicas/*
 !musicas/.gitkeep
+CLAUDE.md
