@@ -1,6 +1,7 @@
 // Histórico: a evidência do experimento.
-// Registra, com horário, os travamentos (início, fim, duração), as trocas de qualidade
-// e as quedas de conexão, e mantém um resumo da sessão atual.
+// Registra, com horário, os travamentos (início, fim, duração), as trocas de qualidade,
+// as quedas de conexão e as latências medidas, e mantém um resumo da sessão atual.
+// Também registra o tempo de início (do clique até o som começar).
 // Uma "sessão" começa a cada "Ouvir" e a cada troca de modo no seletor; ao terminar,
 // o resumo dela fica registrado no histórico. Tudo pode ser baixado em CSV.
 const lista = document.getElementById('historico');
@@ -10,6 +11,7 @@ const resumo = {
   trocas: document.getElementById('r-trocas'),
   bitrate: document.getElementById('r-bitrate'),
   dados: document.getElementById('r-dados'),
+  latencia: document.getElementById('r-latencia'),
 };
 
 const eventos = [];   // todos os eventos registrados (vão para o CSV)
@@ -20,6 +22,7 @@ const agora = () => Date.now();
 const hora = (t) => new Date(t).toLocaleTimeString('pt-BR');
 const segundos = (ms) => (ms / 1000).toFixed(1).replace('.', ',') + ' s';
 const megabytes = (b) => (b / 1e6).toFixed(2).replace('.', ',') + ' MB';
+const segundos2 = (ms) => (ms / 1000).toFixed(2).replace('.', ',') + ' s';   // latência: centésimos
 
 // ---- Sessão ---------------------------------------------------------------------
 
@@ -43,6 +46,9 @@ export function novaSessao(modo, continuar = false) {
     somaKbpsMs: 0,        // soma de (bitrate × tempo), para o bitrate médio ponderado
     tempoMs: 0,
     bytes: null,          // bytes recebidos (só no HLS pelo hls.js)
+    inicioMs: null,       // tempo de início: da conexão até começar a tocar
+    latencias: [],        // latências medidas (ms)
+    diferencasHls: [],    // bip - relógio do HLS (ms), para conferir a medição
   };
   registrar('sessao', `▶ ${modo}`);
 }
@@ -55,7 +61,10 @@ export function fecharSessao() {
   s.kbps = null;
   const r = calcularResumo();
   registrar('resumo', `■ Resumo: ${r.travamentos} travamento(s), ${r.travado} travado, ` +
-                      `${r.trocas} troca(s) de bitrate, bitrate médio ${r.bitrate}, ${r.dados} recebidos`);
+                      `${r.trocas} troca(s) de bitrate, bitrate médio ${r.bitrate}, ${r.dados} recebidos, ` +
+                      (s.inicioMs != null ? `começou a tocar após ${segundos2(s.inicioMs)}, ` : '') +
+                      `latência média ${r.latencia} (${s.latencias.length} medição(ões))` +
+                      (r.conferencia ? `, diferença média bip × relógio do HLS ${r.conferencia}` : ''));
   mostrarResumo();
   s = null;
 }
@@ -67,6 +76,16 @@ export function tocando() {
   if (!s) return;
   s.tocou = true;
   fimTravamento();
+}
+
+// Primeira vez que o áudio tocou nesta conexão.
+// ms: tempo desde a conexão; bufferS: áudio já guardado no <audio> nesse instante (s).
+export function inicio(ms, bufferS) {
+  if (!s) return;
+  s.inicioMs = ms;
+  const buffer = bufferS.toFixed(1).replace('.', ',');
+  const { evento } = registrar('inicio', `▶ Começou a tocar após ${segundos2(ms)} (buffer de ${buffer} s nesse momento)`);
+  evento.duracaoMs = ms;
 }
 
 // O áudio parou por falta de dados (buffer vazio) ou porque a conexão caiu
@@ -90,6 +109,19 @@ export function qualidade(texto, kbps) {
 // Bytes de áudio recebidos (segmentos HLS baixados)
 export function bytes(n) {
   if (s) s.bytes = (s.bytes ?? 0) + n;
+}
+
+// Latência medida a partir de um bip (envio = hora em que o bip saiu da fonte).
+// msHls: a mesma latência pelo relógio do HLS (PROGRAM-DATE-TIME), quando disponível.
+export function latencia(ms, envio, msHls = null) {
+  if (!s) return;
+  s.latencias.push(ms);
+  if (msHls != null) s.diferencasHls.push(ms - msHls);
+  const bip = new Date(envio).toLocaleTimeString('pt-BR');
+  const conferencia = msHls != null ? ` · pelo relógio do HLS: ${segundos2(msHls)}` : '';
+  const { evento } = registrar('latencia', `Latência: ${segundos2(ms)} (bip das ${bip})${conferencia}`);
+  evento.latenciaMs = ms;
+  evento.latenciaHlsMs = msHls;
 }
 
 // Outros acontecimentos (ex.: rádio fora do ar)
@@ -127,12 +159,17 @@ function calcularResumo() {
   const parcial = s.kbps != null ? t - s.kbpsDesde : 0;                   // inclui a qualidade atual
   const tempo = s.tempoMs + parcial;
   const media = tempo > 0 ? (s.somaKbpsMs + s.kbps * parcial) / tempo : null;
+  const media2 = (v) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
+  const latMedia = media2(s.latencias);
+  const difMedia = media2(s.diferencasHls);
   return {
     travamentos: s.travamentos,
     travado: segundos(travadoMs),
     trocas: s.trocas,
     bitrate: media != null ? `${Math.round(media)} kbps` : '—',
     dados: s.bytes != null ? megabytes(s.bytes) : '—',
+    latencia: latMedia != null ? segundos2(latMedia) : '—',
+    conferencia: difMedia != null ? `${Math.round(difMedia)} ms` : null,
   };
 }
 
@@ -144,6 +181,7 @@ function mostrarResumo() {
   resumo.trocas.textContent = r.trocas;
   resumo.bitrate.textContent = r.bitrate;
   resumo.dados.textContent = r.dados;
+  resumo.latencia.textContent = r.latencia;
 }
 setInterval(mostrarResumo, 500);
 
@@ -151,7 +189,7 @@ setInterval(mostrarResumo, 500);
 
 // Guarda o evento e mostra no topo da lista (os mais recentes primeiro)
 function registrar(tipo, texto) {
-  const evento = { t: agora(), modo: s.modo, tipo, texto, duracaoMs: null };
+  const evento = { t: agora(), modo: s.modo, tipo, texto, duracaoMs: null, latenciaMs: null, latenciaHlsMs: null };
   eventos.push(evento);
   const li = document.createElement('li');
   li.className = tipo;
@@ -163,10 +201,10 @@ function registrar(tipo, texto) {
 
 // Baixa todos os eventos em CSV (separador ";" e vírgula decimal, como o Excel em português)
 export function baixarCsv() {
-  const linhas = ['horario;modo;tipo;descricao;duracao_s'];
+  const linhas = ['horario;modo;tipo;descricao;duracao_s;latencia_s;latencia_relogio_hls_s'];
+  const numero = (ms) => (ms != null ? (ms / 1000).toFixed(3).replace('.', ',') : '');
   for (const e of eventos) {
-    const duracao = e.duracaoMs != null ? (e.duracaoMs / 1000).toFixed(3).replace('.', ',') : '';
-    linhas.push([new Date(e.t).toLocaleString('pt-BR'), e.modo, e.tipo, e.texto, duracao].join(';'));
+    linhas.push([new Date(e.t).toLocaleString('pt-BR'), e.modo, e.tipo, e.texto, numero(e.duracaoMs), numero(e.latenciaMs), numero(e.latenciaHlsMs)].join(';'));
   }
   const arquivo = new Blob([linhas.join('\n')], { type: 'text/csv;charset=utf-8' });
   const link = document.createElement('a');

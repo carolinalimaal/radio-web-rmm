@@ -54,6 +54,14 @@ export function encerrarHls() {
   }
 }
 
+// Hora (ms) em que saiu da fonte o trecho que está tocando agora, pela marcação
+// PROGRAM-DATE-TIME do HLS (null se não estiver tocando HLS pelo hls.js).
+// Serve para conferir a latência medida pelos bips por um caminho independente.
+export function horaDoTrechoTocando() {
+  const data = hls && hls.playingDate;
+  return data ? data.getTime() : null;
+}
+
 // Banda estimada pelo hls.js (média do tempo de download dos últimos segmentos)
 setInterval(() => {
   if (hls) mostrarBanda(hls.bandwidthEstimate);

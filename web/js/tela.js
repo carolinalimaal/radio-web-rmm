@@ -7,6 +7,7 @@ const atual = document.getElementById('atual');
 const banda = document.getElementById('banda');
 const buffer = document.getElementById('buffer');
 const relogio = document.getElementById('relogio');
+const latencia = document.getElementById('latencia');
 
 // Botão Ouvir/Parar e selo "AO VIVO"
 export function mostrarLigado(ligado) {
@@ -18,6 +19,7 @@ export function mostrarLigado(ligado) {
     mostrarQualidade('—');
     mostrarBanda(null);
     mostrarBuffer(null);
+    latencia.textContent = '—';
   }
 }
 
@@ -34,6 +36,14 @@ export function mostrarQualidade(texto) {
 // Linha "Buffer": segundos de áudio já baixados que ainda faltam tocar (null = sem dado)
 export function mostrarBuffer(seg) {
   buffer.textContent = seg == null ? '—' : seg.toFixed(1).replace('.', ',') + ' s';
+}
+
+// Linha "Latência": da fonte até o alto-falante.
+// Recebe ms, null (ainda sem medição) ou um texto (ex.: 'indisponível neste navegador').
+export function mostrarLatencia(valor) {
+  if (valor == null) latencia.textContent = 'aguardando bips…';
+  else if (typeof valor === 'string') latencia.textContent = valor;
+  else latencia.textContent = (valor / 1000).toFixed(2).replace('.', ',') + ' s';
 }
 
 // Linha "Relógio": diferença entre o relógio local e o do servidor (ms)

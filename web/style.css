@@ -153,3 +153,5 @@ button.discreto {
 #historico li.aviso      { color: #e5534b; }
 #historico li.sessao,
 #historico li.resumo     { color: #8b98a5; font-weight: 700; }
+#historico li.latencia,
+#historico li.inicio     { color: #8b98a5; }

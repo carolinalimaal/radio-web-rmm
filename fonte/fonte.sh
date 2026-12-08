@@ -11,7 +11,9 @@
 #     Como sai tudo do mesmo processo, as versões ficam sincronizadas.
 #  3. Para medir a latência, mistura à música um bip curto a cada 10 s
 #     e começa a transmissão num minuto cheio do relógio: o bip n sai
-#     exatamente no instante n·10 s (às :00, :10, :20 ... de cada minuto).
+#     no instante n·10 s (às :00, :10, :20 ... de cada minuto).
+#     O FFmpeg leva ~0,1 s para começar de fato; esse atraso é medido pela
+#     hora real gravada no HLS e publicado em $HLS_DIR/inicio.json para a página.
 # =====================================================================
 set -u
 ICECAST=${ICECAST_HOST:-icecast}:8000
@@ -23,18 +25,40 @@ MOUNT=${MOUNT:-radio.mp3}
 HLS_DIR=${HLS_DIR:-/hls}     # pasta compartilhada com o Nginx
 SEG=2                        # duração de cada segmento HLS (s)
 JANELA=6                     # segmentos listados na playlist (os antigos são apagados)
-BIP_VOLUME=${BIP_VOLUME:-0.1}   # volume do bip de latência (0 = sem bip; 1 = volume máximo)
+BIP_VOLUME=${BIP_VOLUME:-0.2}   # volume do bip de latência (0 = sem bip; 1 = volume máximo)
 # Para testar sem servidor: SAIDA=arquivo.mp3 bash fonte.sh (grava 20 s)
 SAIDA=${SAIDA:-icecast://source:${SENHA}@${ICECAST}/${MOUNT}}
 
 log() { echo "[fonte $(date +%H:%M:%S)] $*"; }
 
-# Dorme até o próximo minuto cheio do relógio (ex.: 22:15:00.000)
+# Dorme até o próximo minuto cheio do relógio (ex.: 22:15:00.000).
+# Deixa em MINUTO_MS o horário desse minuto (ms desde 1970).
 esperar_minuto_cheio() {
     local ms=$(( $(date +%s%N) / 1000000 ))        # agora, em milissegundos
     local espera=$(( 60000 - ms % 60000 ))         # quanto falta para o minuto virar
+    MINUTO_MS=$(( ms + espera ))
     log "Aguardando o minuto cheio ($(( espera / 1000 )) s) para alinhar os bips ao relógio..."
     sleep "$(( espera / 1000 )).$(printf '%03d' $(( espera % 1000 )))"
+}
+
+# Registra a hora REAL em que o áudio começou (roda em paralelo ao FFmpeg).
+# Com program_date_time, o HLS grava a hora de início de cada segmento; a do
+# segmento 0 é o início da transmissão. A página lê inicio.json para saber quando
+# cada bip saiu: bip n = inicio_ms + n·10 s.
+registrar_inicio() {
+    local lista="$HLS_DIR/128k/index.m3u8" pdt inicio
+    for _ in $(seq 40); do                          # tenta por até 20 s
+        sleep 0.5
+        grep -q '^#EXT-X-MEDIA-SEQUENCE:0$' "$lista" 2>/dev/null || continue   # ainda sem o segmento 0
+        pdt=$(grep -m1 '^#EXT-X-PROGRAM-DATE-TIME:' "$lista" | cut -d: -f2-)
+        [ -n "$pdt" ] || continue
+        inicio=$(date -d "$pdt" +%s%3N)
+        echo "{\"inicio_ms\": $inicio, \"bip_volume\": $BIP_VOLUME}" > "$HLS_DIR/inicio.tmp"
+        mv "$HLS_DIR/inicio.tmp" "$HLS_DIR/inicio.json"   # troca de uma vez (a página nunca lê pela metade)
+        log "Áudio começou $(( inicio - MINUTO_MS )) ms depois do minuto cheio (registrado em inicio.json)"
+        return
+    done
+    log "Aviso: não foi possível ler a hora real de início (a latência fica sem essa correção)"
 }
 
 # Bip de latência (fórmula do som, em função do tempo t do áudio, em segundos):
@@ -92,7 +116,11 @@ while true; do
     log "Transmitindo em http://localhost:8000/${MOUNT} (MP3 ${BITRATE})"
     log "HLS em $HLS_DIR/master.m3u8 (AAC 128/64/32 kbps, segmentos de ${SEG} s)"
     log "Bip de latência a cada 10 s (volume ${BIP_VOLUME})"
+    registrar_inicio &
     #  Entrada: playlist em loop, em tempo real.
+    #    -threads 1: o decodificador de FLAC usa 1 thread. Com várias, ele decodifica um
+    #    quadro (~0,1 s) por núcleo em paralelo e só solta o áudio com a fila cheia:
+    #    numa CPU de 12 núcleos, isso atrasava toda a rádio em ~1,25 s.
     #  aevalsrc: gera o bip; amix: soma o bip à música (normalize=0: não abaixa o volume da música)
     #  asplit: 4 cópias idênticas do áudio -> [mp3] [a128] [a64] [a32]
     #  Saída 1: [mp3] -> MP3 -> Icecast
@@ -100,8 +128,9 @@ while true; do
     #    -var_stream_map: cada cópia vira uma variante (pasta 128k, 64k, 32k)
     #    -master_pl_name: playlist mestre listando as 3 variantes e seus bitrates
     #    delete_segments: apaga os segmentos que saíram da janela
+    #    program_date_time: grava a hora real de cada segmento (início real da transmissão)
     ffmpeg -nostdin -loglevel warning \
-        -re -stream_loop -1 -f concat -safe 0 -i "$CACHE/playlist.txt" \
+        -re -stream_loop -1 -f concat -safe 0 -threads 1 -i "$CACHE/playlist.txt" \
         -filter_complex "aevalsrc=exprs=${BIP}:sample_rate=44100:channel_layout=stereo[bip];
                          [0:a][bip]amix=inputs=2:duration=first:normalize=0,
                          asplit=4[mp3][a128][a64][a32]" \
@@ -113,7 +142,7 @@ while true; do
         -map "[a128]" -map "[a64]" -map "[a32]" \
         -c:a aac -b:a:0 128k -b:a:1 64k -b:a:2 32k \
         -f hls -hls_time "$SEG" -hls_list_size "$JANELA" \
-        -hls_flags delete_segments+independent_segments \
+        -hls_flags delete_segments+independent_segments+program_date_time \
         -var_stream_map "a:0,name:128k a:1,name:64k a:2,name:32k" \
         -master_pl_name master.m3u8 \
         -hls_segment_filename "$HLS_DIR/%v/seg_%05d.ts" \

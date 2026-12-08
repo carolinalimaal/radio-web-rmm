@@ -5,7 +5,9 @@
 // Rádio ao vivo não tem pausa: "Parar" desconecta e "Ouvir" reconecta no ponto atual.
 import * as tela from './tela.js';
 import * as historico from './historico.js';
-import { hlsSuportado, hlsAtivo, iniciarHls, trocarQualidadeHls, encerrarHls } from './hls-player.js';
+import { hlsSuportado, hlsAtivo, iniciarHls, trocarQualidadeHls, encerrarHls, horaDoTrechoTocando } from './hls-player.js';
+import { ativarLatencia, reiniciarLatencia } from './latencia.js';
+import { horaServidor } from './relogio.js';
 
 const MP3 = '/radio.mp3';
 const HLS_MESTRE = '/hls/master.m3u8';
@@ -17,6 +19,8 @@ let tocando = false;
 let escolha = 'auto';   // última qualidade pedida (usada na nova tentativa)
 let tentativa = null;   // temporizador da nova tentativa quando a rádio está fora do ar
 let foraDoArDesde = null;   // evita repetir o aviso a cada nova tentativa
+let medindoLatencia = false;   // a medição de latência funciona neste navegador?
+let conectouEm = null;   // quando a conexão atual começou (para o tempo de início)
 
 export const estaTocando = () => tocando;
 
@@ -25,16 +29,34 @@ export const estaTocando = () => tocando;
 // "Ouvir" pedido pelo ouvinte: começa uma sessão nova no histórico
 export function ouvir(q) {
   historico.novaSessao(MODOS[q]);
+  // Medição de latência pela Web Audio API: só onde o hls.js funciona (Chrome, Firefox,
+  // Edge, Safari recente). No HLS nativo antigo do iPhone a Web Audio API pode silenciar o áudio.
+  medindoLatencia = Boolean(window.AudioContext && hlsSuportado());
+  if (medindoLatencia) ativarLatencia(audio, latenciaMedida);
   conectar(q);
+}
+
+// Uma latência foi medida (e confirmada por dois bips).
+// No HLS, confere pelo relógio do próprio HLS: agora - hora de envio do trecho tocando
+// (+ `saida`, o atraso até o alto-falante, para comparar a mesma coisa).
+function latenciaMedida(ms, envio, saida) {
+  if (!tocando) return;
+  const trecho = horaDoTrechoTocando();
+  const msHls = trecho != null ? horaServidor() + saida - trecho : null;
+  tela.mostrarLatencia(ms);
+  historico.latencia(ms, envio, msHls);
 }
 
 function conectar(q) {
   desconectar();
   tocando = true;
   escolha = q;
+  conectouEm = performance.now();   // o tempo de início conta a partir daqui
   // Nova conexão: limpa os dados da anterior (o hls.js volta a preencher a banda se for HLS)
   tela.mostrarBanda(null);
   tela.mostrarBuffer(null);
+  tela.mostrarLatencia(medindoLatencia ? null : 'indisponível neste navegador');
+  reiniciarLatencia();   // a latência muda ao reconectar: recomeça a medição
 
   if (q === 'mp3') {
     audio.src = MP3 + '?t=' + Date.now();   // evita reaproveitar conexão/cache antigos
@@ -73,6 +95,7 @@ export function trocarQualidade(q) {
   if (hlsAtivo() && q !== 'mp3') {
     escolha = q;
     historico.novaSessao(MODOS[q], true);   // continua tocando: mantém a qualidade atual
+    reiniciarLatencia();
     trocarQualidadeHls(q);            // HLS -> HLS: sem reconectar
   } else {
     ouvir(q);                         // envolve MP3 ou HLS nativo: reconecta
@@ -108,6 +131,12 @@ audio.onplaying = () => {
   if (!tocando) return;
   tela.mostrarEstado('TOCANDO');
   foraDoArDesde = null;
+  // Primeira vez que toca nesta conexão: registra o tempo de início (clique -> som)
+  // e quanto áudio o <audio> já tinha guardado nesse momento.
+  if (conectouEm != null) {
+    historico.inicio(performance.now() - conectouEm, bufferAtual());
+    conectouEm = null;
+  }
   historico.tocando();
 };
 // Parou por falta de dados (buffer vazio): travamento
@@ -124,8 +153,8 @@ audio.onerror = () => { if (tocando && !hlsAtivo()) foraDoAr(); };
 // ---- Buffer -------------------------------------------------------------------
 // Quanto áudio já baixado ainda falta tocar: fim do trecho baixado - posição atual.
 // Vale para MP3 e HLS. Se chega a zero, o áudio trava.
-setInterval(() => {
-  if (!tocando) return;
+function bufferAtual() {
   const b = audio.buffered;
-  tela.mostrarBuffer(b.length ? Math.max(0, b.end(b.length - 1) - audio.currentTime) : 0);
-}, 1000);
+  return b.length ? Math.max(0, b.end(b.length - 1) - audio.currentTime) : 0;
+}
+setInterval(() => { if (tocando) tela.mostrarBuffer(bufferAtual()); }, 1000);

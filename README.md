@@ -70,6 +70,21 @@ Mostra, para cada versão, o **bitrate real** (bytes × 8 ÷ tempo) comparado ao
 **consumo por hora** de um ouvinte e a **banda de saída do servidor** para 1, 10, 50 e 100
 ouvintes. O resultado também é salvo em `medicao/resultados/` (CSV).
 
+## Medição de latência
+
+A fonte mistura à música um **bip curto a cada 10 s**, começando sempre num minuto cheio
+do relógio, e a frequência do bip indica o segundo do minuto (:00 → 2000 Hz … :50 → 3500 Hz).
+A página sincroniza o relógio com o servidor (`/time`), reconhece os bips com a Web Audio API
+e calcula `latência = hora em que o bip tocou − hora em que saiu da fonte`.
+
+- O FFmpeg começa ~0,1 s depois do minuto cheio. A fonte mede esse atraso pela hora real
+  gravada no HLS (`PROGRAM-DATE-TIME`) e o publica em `/hls/inicio.json`; a página o desconta.
+- No HLS, a página **confere** cada medição por um caminho independente: o relógio do próprio
+  HLS (hora de envio do trecho que está tocando). A diferença média aparece no resumo da sessão.
+- A latência aparece no player e no histórico (com a média de cada sessão e no CSV).
+- A aba precisa ficar **visível** durante a medição.
+- Volume do bip: `BIP_VOLUME` no `.env` (0 desliga; 0.2 é o recomendado para a medição).
+
 ## Por que é "ao vivo"
 
 - A fonte usa `-re`: o FFmpeg lê o áudio **na velocidade real** de reprodução, e não o mais rápido possível.

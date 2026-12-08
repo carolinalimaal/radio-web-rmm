@@ -18,7 +18,7 @@ services:
       SOURCE_PASSWORD: ${SOURCE_PASSWORD:-hackme}
       ICECAST_HOST: icecast
       BITRATE: ${BITRATE:-128k}
-      BIP_VOLUME: ${BIP_VOLUME:-0.1}
+      BIP_VOLUME: ${BIP_VOLUME:-0.2}
     volumes:
       - ./musicas:/music:ro
       - hls:/hls               # segmentos HLS gerados aqui e servidos pelo Nginx
