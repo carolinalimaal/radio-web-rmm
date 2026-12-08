@@ -1,0 +1,34 @@
+# Rádio Web — Tema 3 (Redes Multimídia · UFPA) — Etapa 1: rádio funcionando
+# Uso: cp .env.example .env && docker compose up --build
+# Ouvir: http://localhost:8000/radio.html
+
+services:
+  icecast:                     # servidor de streaming: distribui o áudio aos ouvintes
+    build: ./icecast
+    environment:
+      SOURCE_PASSWORD: ${SOURCE_PASSWORD:-hackme}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-hackmeadmin}
+    volumes:
+      - ./web:/web:ro          # página da rádio
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  fonte:                       # lê as músicas, codifica em MP3 e envia ao Icecast
+    build: ./fonte
+    environment:
+      SOURCE_PASSWORD: ${SOURCE_PASSWORD:-hackme}
+      ICECAST_HOST: icecast
+      BITRATE: ${BITRATE:-128k}
+    volumes:
+      - ./musicas:/music:ro
+    depends_on:
+      - icecast
+    restart: unless-stopped
+  
+  tunel:                       # link público na Internet (Cloudflare Quick Tunnel)
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate --url http://icecast:8000
+    depends_on:
+      - icecast
+    profiles: ["publico"]      # só sobe quando pedido com --profile publico
