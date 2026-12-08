@@ -6,15 +6,39 @@
     <title>Rádio Web UFPA</title>
 
     <link rel="stylesheet" href="./style.css" />
-    <script src="./script.js" defer></script>
+    <!-- hls.js: toca HLS em navegadores sem suporte nativo (Chrome, Firefox, Edge) -->
+    <script src="./vendor/hls.light.min.js" defer></script>
+    <!-- Código da página, dividido em módulos (ponto de partida: js/main.js) -->
+    <script type="module" src="./js/main.js"></script>
   </head>
-  
+
   <body>
     <div class="radio">
       <span id="selo" class="selo">● AO VIVO</span>
       <h1 class="title">Rádio Web UFPA</h1>
       <button id="botao">▶ Ouvir</button>
       <p id="estado">PARADO</p>
+
+      <!-- Seletor de qualidade: automática (adaptativa) ou fixa -->
+      <label class="qualidade">
+        Qualidade
+        <select id="qualidade">
+          <option value="auto">Automática (adaptativa)</option>
+          <option value="128">AAC 128 kbps</option>
+          <option value="64">AAC 64 kbps</option>
+          <option value="32">AAC 32 kbps</option>
+          <option value="mp3">MP3 128 kbps · Icecast (sem adaptação)</option>
+        </select>
+      </label>
+
+      <!-- Informações do player -->
+      <dl class="info">
+        <dt>Tocando</dt>
+        <dd id="atual">—</dd>
+        <dt>Banda estimada</dt>
+        <dd id="banda">—</dd>
+      </dl>
+
       <audio id="audio" preload="none"></audio>
     </div>
   </body>

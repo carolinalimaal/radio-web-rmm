@@ -1,0 +1,14 @@
+// Ponto de partida da página: liga os controles (botão e seletor) ao player.
+//
+// Organização dos módulos:
+//   main.js       -> controles da página
+//   player.js     -> Ouvir/Parar; escolhe entre MP3, HLS pelo hls.js ou HLS nativo
+//   hls-player.js -> tudo do hls.js (qualidade, eventos, banda estimada)
+//   tela.js       -> atualiza o que aparece na página
+import { ouvir, parar, estaTocando, trocarQualidade } from './player.js';
+
+const botao = document.getElementById('botao');
+const seletor = document.getElementById('qualidade');
+
+botao.onclick = () => (estaTocando() ? parar() : ouvir(seletor.value));
+seletor.onchange = () => trocarQualidade(seletor.value);

@@ -1,0 +1,39 @@
+// Tela: tudo o que muda na página fica aqui.
+// Os outros módulos não mexem no HTML diretamente: chamam estas funções.
+const botao = document.getElementById('botao');
+const selo = document.getElementById('selo');
+const estado = document.getElementById('estado');
+const atual = document.getElementById('atual');
+const banda = document.getElementById('banda');
+
+// Botão Ouvir/Parar e selo "AO VIVO"
+export function mostrarLigado(ligado) {
+  botao.textContent = ligado ? '■ Parar' : '▶ Ouvir';
+  botao.classList.toggle('parar', ligado);
+  selo.classList.toggle('ligado', ligado);
+  if (!ligado) {
+    mostrarEstado('PARADO');
+    mostrarQualidade('—');
+    mostrarBanda(null);
+  }
+}
+
+// Texto abaixo do botão: CONECTANDO…, TOCANDO, CARREGANDO…
+export function mostrarEstado(texto) {
+  estado.textContent = texto;
+}
+
+// Linha "Tocando": qualidade em reprodução
+export function mostrarQualidade(texto) {
+  atual.textContent = texto;
+}
+
+// Linha "Banda estimada" (recebe bits por segundo; null = sem estimativa)
+export function mostrarBanda(bps) {
+  if (bps == null) {
+    banda.textContent = '—';
+    return;
+  }
+  const kbps = bps / 1000;
+  banda.textContent = kbps >= 1000 ? `${(kbps / 1000).toFixed(1)} Mbps` : `${Math.round(kbps)} kbps`;
+}
