@@ -22,6 +22,7 @@ services:
       BITRATE: ${BITRATE:-128k}
     volumes:
       - ./musicas:/music:ro
+      - hls:/hls               # segmentos HLS gerados aqui (o Nginx vai servir na parte 2)
     depends_on:
       - icecast
     restart: unless-stopped
@@ -32,3 +33,6 @@ services:
     depends_on:
       - icecast
     profiles: ["publico"]      # só sobe quando pedido com --profile publico
+
+volumes:
+  hls:                         # pasta HLS compartilhada (fonte escreve, Nginx lê)
