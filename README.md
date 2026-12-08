@@ -15,7 +15,7 @@ MP3 contínuo (Icecast) e HLS adaptativo (AAC 128/64/32 kbps).
 |---|---|---|
 | **fonte** | Lê as músicas, converte para um formato único e, num único FFmpeg, gera o MP3 (enviado ao Icecast) e o HLS em 3 bitrates | `fonte/fonte.sh` |
 | **icecast** | Servidor de streaming: recebe o fluxo MP3 da fonte e entrega uma cópia a cada ouvinte | `icecast/icecast.xml.tpl` |
-| **nginx** | Porta de entrada única: serve a página e os arquivos HLS, e repassa `/radio.mp3` ao Icecast | `nginx/radio.conf` |
+| **nginx** | Porta de entrada única: serve a página e os arquivos HLS, repassa `/radio.mp3` ao Icecast e informa a hora do servidor em `/time` | `nginx/radio.conf` |
 | **página** | Player com seletor de qualidade (HLS automático/fixo ou MP3), usando hls.js | `web/radio.html`, `web/js/` |
 
 ## Como rodar

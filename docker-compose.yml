@@ -29,7 +29,7 @@ services:
   nginx:                       # servidor HTTP: página, HLS e repasse do MP3 do Icecast
     image: nginx:1.27-alpine
     volumes:
-      - ./nginx/radio.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx:/etc/nginx/conf.d:ro   # pasta inteira: alterações no radio.conf chegam ao container
       - ./web:/web:ro          # página da rádio
       - hls:/srv/hls:ro        # segmentos HLS (somente leitura)
     ports:
