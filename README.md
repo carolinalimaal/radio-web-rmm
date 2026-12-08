@@ -36,8 +36,8 @@ Quando o log mostrar `Transmitindo em http://localhost:8000/radio.mp3`, abra:
 
 Outros computadores na mesma rede acessam por `http://IP-DA-MÁQUINA:8000`.
 
-Para parar: `Ctrl+C` e depois `docker compose down`.
 Músicas novas na pasta: `docker compose restart fonte`.
+Para ligar e desligar no dia a dia, veja o [resumo abaixo](#ligar-e-desligar-resumo).
 
 ### Link público (túnel Cloudflare)
 
@@ -53,8 +53,22 @@ A rádio fica nesse mesmo endereço (o túnel aponta para o Nginx).
 
 - O link **muda a cada vez que o túnel reinicia**: na apresentação, suba o túnel uma vez só, antes de começar.
 - Se o `grep` não mostrar nada, espere alguns segundos e rode de novo.
-- Desligar só o túnel: `docker compose --profile publico stop tunel`.
-- Derrubar tudo, túnel incluído: `docker compose --profile publico down` (sem o `--profile publico`, o túnel continua de pé).
+
+### Ligar e desligar (resumo)
+
+| O que fazer | Comando |
+|---|---|
+| Ligar só local (`http://localhost:8000`) | `docker compose up -d` |
+| Ligar com link público (local + túnel) | `docker compose --profile publico up -d` |
+| Ver o link público | `docker compose logs tunel \| grep trycloudflare` |
+| Desligar só o túnel (a rádio local continua) | `docker compose --profile publico stop tunel` |
+| Desligar tudo, túnel incluído | `docker compose --profile publico down` |
+| Ver se está tudo no ar | `docker compose --profile publico ps` |
+| Acompanhar o log da fonte (Ctrl+C sai) | `docker compose logs -f fonte` |
+
+- Sem o `--profile publico`, o `down` **não** derruba o túnel. Na dúvida, use sempre o comando com `--profile publico`.
+- Depois de ligar, a fonte espera o próximo minuto cheio para começar (até 1 min): a página só toca a partir daí.
+- Depois de alterar o código da fonte ou do Icecast, ligue com `--build` (ex.: `docker compose up -d --build`).
 
 ## Medição de bitrate e consumo de banda
 
