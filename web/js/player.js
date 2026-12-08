@@ -32,6 +32,9 @@ function conectar(q) {
   desconectar();
   tocando = true;
   escolha = q;
+  // Nova conexão: limpa os dados da anterior (o hls.js volta a preencher a banda se for HLS)
+  tela.mostrarBanda(null);
+  tela.mostrarBuffer(null);
 
   if (q === 'mp3') {
     audio.src = MP3 + '?t=' + Date.now();   // evita reaproveitar conexão/cache antigos
