@@ -1,7 +1,6 @@
 // Histórico: a evidência do experimento.
 // Registra, com horário, os travamentos (início, fim, duração), as trocas de qualidade,
 // as quedas de conexão e as latências medidas, e mantém um resumo da sessão atual.
-// Também registra o tempo de início (do clique até o som começar).
 // Uma "sessão" começa a cada "Ouvir" e a cada troca de modo no seletor; ao terminar,
 // o resumo dela fica registrado no histórico. Tudo pode ser baixado em CSV.
 const lista = document.getElementById('historico');
@@ -46,7 +45,6 @@ export function novaSessao(modo, continuar = false) {
     somaKbpsMs: 0,        // soma de (bitrate × tempo), para o bitrate médio ponderado
     tempoMs: 0,
     bytes: null,          // bytes recebidos (só no HLS pelo hls.js)
-    inicioMs: null,       // tempo de início: da conexão até começar a tocar
     latencias: [],        // latências medidas (ms)
     diferencasHls: [],    // bip - relógio do HLS (ms), para conferir a medição
   };
@@ -62,7 +60,6 @@ export function fecharSessao() {
   const r = calcularResumo();
   registrar('resumo', `■ Resumo: ${r.travamentos} travamento(s), ${r.travado} travado, ` +
                       `${r.trocas} troca(s) de bitrate, bitrate médio ${r.bitrate}, ${r.dados} recebidos, ` +
-                      (s.inicioMs != null ? `começou a tocar após ${segundos2(s.inicioMs)}, ` : '') +
                       `latência média ${r.latencia} (${s.latencias.length} medição(ões))` +
                       (r.conferencia ? `, diferença média bip × relógio do HLS ${r.conferencia}` : ''));
   mostrarResumo();
@@ -76,16 +73,6 @@ export function tocando() {
   if (!s) return;
   s.tocou = true;
   fimTravamento();
-}
-
-// Primeira vez que o áudio tocou nesta conexão.
-// ms: tempo desde a conexão; bufferS: áudio já guardado no <audio> nesse instante (s).
-export function inicio(ms, bufferS) {
-  if (!s) return;
-  s.inicioMs = ms;
-  const buffer = bufferS.toFixed(1).replace('.', ',');
-  const { evento } = registrar('inicio', `▶ Começou a tocar após ${segundos2(ms)} (buffer de ${buffer} s nesse momento)`);
-  evento.duracaoMs = ms;
 }
 
 // O áudio parou por falta de dados (buffer vazio) ou porque a conexão caiu

@@ -20,7 +20,6 @@ let escolha = 'auto';   // última qualidade pedida (usada na nova tentativa)
 let tentativa = null;   // temporizador da nova tentativa quando a rádio está fora do ar
 let foraDoArDesde = null;   // evita repetir o aviso a cada nova tentativa
 let medindoLatencia = false;   // a medição de latência funciona neste navegador?
-let conectouEm = null;   // quando a conexão atual começou (para o tempo de início)
 
 export const estaTocando = () => tocando;
 
@@ -51,7 +50,6 @@ function conectar(q) {
   desconectar();
   tocando = true;
   escolha = q;
-  conectouEm = performance.now();   // o tempo de início conta a partir daqui
   // Nova conexão: limpa os dados da anterior (o hls.js volta a preencher a banda se for HLS)
   tela.mostrarBanda(null);
   tela.mostrarBuffer(null);
@@ -131,12 +129,6 @@ audio.onplaying = () => {
   if (!tocando) return;
   tela.mostrarEstado('TOCANDO');
   foraDoArDesde = null;
-  // Primeira vez que toca nesta conexão: registra o tempo de início (clique -> som)
-  // e quanto áudio o <audio> já tinha guardado nesse momento.
-  if (conectouEm != null) {
-    historico.inicio(performance.now() - conectouEm, bufferAtual());
-    conectouEm = null;
-  }
   historico.tocando();
 };
 // Parou por falta de dados (buffer vazio): travamento
@@ -153,8 +145,8 @@ audio.onerror = () => { if (tocando && !hlsAtivo()) foraDoAr(); };
 // ---- Buffer -------------------------------------------------------------------
 // Quanto áudio já baixado ainda falta tocar: fim do trecho baixado - posição atual.
 // Vale para MP3 e HLS. Se chega a zero, o áudio trava.
-function bufferAtual() {
+setInterval(() => {
+  if (!tocando) return;
   const b = audio.buffered;
-  return b.length ? Math.max(0, b.end(b.length - 1) - audio.currentTime) : 0;
-}
-setInterval(() => { if (tocando) tela.mostrarBuffer(bufferAtual()); }, 1000);
+  tela.mostrarBuffer(b.length ? Math.max(0, b.end(b.length - 1) - audio.currentTime) : 0);
+}, 1000);
