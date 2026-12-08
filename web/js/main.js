@@ -12,7 +12,6 @@
 import { ouvir, parar, estaTocando, trocarQualidade } from './player.js';
 import { baixarCsv } from './historico.js';
 import { sincronizar } from './relogio.js';
-import { mostrarRelogio } from './tela.js';
 
 const botao = document.getElementById('botao');
 const seletor = document.getElementById('qualidade');
@@ -23,9 +22,9 @@ document.getElementById('baixar').onclick = baixarCsv;
 
 // Sincroniza o relógio ao abrir a página e a cada 5 min (os relógios se afastam devagar).
 // Se não conseguiu (servidor fora do ar), tenta de novo em 5 s.
+// O relógio sincronizado não aparece na página: é usado só para medir a latência.
 async function sincronizarRelogio() {
-  const { desvio, incerteza } = await sincronizar();
-  mostrarRelogio(desvio, incerteza);
+  const { desvio } = await sincronizar();
   setTimeout(sincronizarRelogio, desvio == null ? 5000 : 5 * 60 * 1000);
 }
 sincronizarRelogio();

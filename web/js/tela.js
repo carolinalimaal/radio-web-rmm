@@ -6,7 +6,6 @@ const estado = document.getElementById('estado');
 const atual = document.getElementById('atual');
 const banda = document.getElementById('banda');
 const buffer = document.getElementById('buffer');
-const relogio = document.getElementById('relogio');
 const latencia = document.getElementById('latencia');
 
 // Botão Ouvir/Parar e selo "AO VIVO"
@@ -44,17 +43,6 @@ export function mostrarLatencia(valor) {
   if (valor == null) latencia.textContent = 'aguardando bips…';
   else if (typeof valor === 'string') latencia.textContent = valor;
   else latencia.textContent = (valor / 1000).toFixed(2).replace('.', ',') + ' s';
-}
-
-// Linha "Relógio": diferença entre o relógio local e o do servidor (ms)
-export function mostrarRelogio(desvio, incerteza) {
-  if (desvio == null) {
-    relogio.textContent = 'sem sincronia';
-    return;
-  }
-  const seg = (Math.abs(desvio) / 1000).toFixed(3).replace('.', ',');
-  const lado = desvio >= 0 ? 'atrasado' : 'adiantado';   // desvio > 0: servidor está à frente
-  relogio.textContent = `local ${seg} s ${lado} (±${Math.round(incerteza)} ms)`;
 }
 
 // Linha "Banda estimada" (recebe bits por segundo; null = sem estimativa)
