@@ -28,7 +28,7 @@
         <port>8000</port>
     </listen-socket>
 
-    <!-- Serve também os arquivos da pasta web (a página da rádio) -->
+    <!-- Serve a página de status (status-json.xsl) -->
     <fileserve>1</fileserve>
 
     <paths>

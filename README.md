@@ -1,18 +1,21 @@
 # Rádio Web — Tema 3 (Redes Multimídia · UFPA)
 
-**Etapa 1:** rádio Web funcionando, tocando uma playlist em loop, ao vivo.
+Rádio Web ao vivo, tocando uma playlist em loop, em duas formas de streaming:
+MP3 contínuo (Icecast) e HLS adaptativo (AAC 128/64/32 kbps).
 
 ```
- ./musicas ──► fonte (FFmpeg) ──► icecast (servidor) ──► navegador (radio.html)
-              lê, converte e        recebe 1 fluxo e        <audio> conectado
-              codifica em MP3       distribui para N        ao stream
-              em tempo real (-re)   ouvintes (HTTP)
+./musicas ──► fonte (FFmpeg) ──┬──► Icecast ──────────────┐  MP3 contínuo (/radio.mp3)
+              lê em tempo real │                          │
+              (-re) e divide o └──► segmentos HLS ──────► Nginx ──► navegador
+              áudio (asplit)        AAC 128/64/32 kbps    │  (/hls/master.m3u8)
+                                    2 s cada              └─ página da rádio (/)
 ```
 
 | Peça | Papel | Arquivo |
 |---|---|---|
-| **fonte** | Lê as músicas, converte para um formato único, codifica em MP3 e envia ao Icecast em tempo real | `fonte/fonte.sh` |
-| **icecast** | Servidor de streaming: recebe o fluxo da fonte e entrega uma cópia a cada ouvinte. Também serve a página | `icecast/icecast.xml.tpl` |
+| **fonte** | Lê as músicas, converte para um formato único e, num único FFmpeg, gera o MP3 (enviado ao Icecast) e o HLS em 3 bitrates | `fonte/fonte.sh` |
+| **icecast** | Servidor de streaming: recebe o fluxo MP3 da fonte e entrega uma cópia a cada ouvinte | `icecast/icecast.xml.tpl` |
+| **nginx** | Porta de entrada única: serve a página e os arquivos HLS, e repassa `/radio.mp3` ao Icecast | `nginx/radio.conf` |
 | **página** | Botão Ouvir/Parar ligado ao elemento `<audio>` do navegador | `web/radio.html` |
 
 ## Como rodar
@@ -27,10 +30,11 @@ docker compose up --build
 
 Quando o log mostrar `Transmitindo em http://localhost:8000/radio.mp3`, abra:
 
-- **http://localhost:8000/radio.html**: a rádio (clique em **Ouvir**)
-- **http://localhost:8000**: página de status do Icecast (mostra ouvintes conectados)
+- **http://localhost:8000**: a rádio (clique em **Ouvir**)
+- **http://localhost:8000/hls/master.m3u8**: playlist mestre do HLS (abre direto no VLC ou no Safari)
+- **http://localhost:8001**: página de status do Icecast (mostra ouvintes conectados)
 
-Outros computadores na mesma rede acessam por `http://IP-DA-MÁQUINA:8000/radio.html`.
+Outros computadores na mesma rede acessam por `http://IP-DA-MÁQUINA:8000`.
 
 Para parar: `Ctrl+C` e depois `docker compose down`.
 Músicas novas na pasta: `docker compose restart fonte`.
@@ -45,7 +49,7 @@ docker compose logs tunel | grep trycloudflare    # mostra o link público
 ```
 
 O log mostra um endereço como `https://palavras-aleatorias.trycloudflare.com`.
-A rádio fica em `https://palavras-aleatorias.trycloudflare.com/radio.html`.
+A rádio fica nesse mesmo endereço (o túnel aponta para o Nginx).
 
 - O link **muda a cada vez que o túnel reinicia**: na apresentação, suba o túnel uma vez só, antes de começar.
 - Se o `grep` não mostrar nada, espere alguns segundos e rode de novo.

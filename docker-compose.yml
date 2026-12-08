@@ -1,6 +1,6 @@
-# Rádio Web — Tema 3 (Redes Multimídia · UFPA) — Etapa 1: rádio funcionando
+# Rádio Web — Tema 3 (Redes Multimídia · UFPA)
 # Uso: cp .env.example .env && docker compose up --build
-# Ouvir: http://localhost:8000/radio.html
+# Ouvir: http://localhost:8000
 
 services:
   icecast:                     # servidor de streaming: distribui o áudio aos ouvintes
@@ -8,13 +8,11 @@ services:
     environment:
       SOURCE_PASSWORD: ${SOURCE_PASSWORD:-hackme}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-hackmeadmin}
-    volumes:
-      - ./web:/web:ro          # página da rádio
     ports:
-      - "8000:8000"
+      - "8001:8000"            # página de status do Icecast (ouvintes conectados)
     restart: unless-stopped
 
-  fonte:                       # lê as músicas, codifica em MP3 e envia ao Icecast
+  fonte:                       # lê as músicas e codifica: MP3 para o Icecast + HLS (AAC)
     build: ./fonte
     environment:
       SOURCE_PASSWORD: ${SOURCE_PASSWORD:-hackme}
@@ -22,16 +20,26 @@ services:
       BITRATE: ${BITRATE:-128k}
     volumes:
       - ./musicas:/music:ro
-      - hls:/hls               # segmentos HLS gerados aqui (o Nginx vai servir na parte 2)
+      - hls:/hls               # segmentos HLS gerados aqui e servidos pelo Nginx
     depends_on:
       - icecast
     restart: unless-stopped
-  
+
+  nginx:                       # servidor HTTP: página, HLS e repasse do MP3 do Icecast
+    image: nginx:1.27-alpine
+    volumes:
+      - ./nginx/radio.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./web:/web:ro          # página da rádio
+      - hls:/srv/hls:ro        # segmentos HLS (somente leitura)
+    ports:
+      - "8000:80"
+    restart: unless-stopped
+
   tunel:                       # link público na Internet (Cloudflare Quick Tunnel)
     image: cloudflare/cloudflared:latest
-    command: tunnel --no-autoupdate --url http://icecast:8000
+    command: tunnel --no-autoupdate --url http://nginx:80
     depends_on:
-      - icecast
+      - nginx
     profiles: ["publico"]      # só sobe quando pedido com --profile publico
 
 volumes:

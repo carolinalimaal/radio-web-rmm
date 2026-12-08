@@ -1,6 +1,6 @@
 #!/bin/sh
-# Gera o icecast.xml a partir do modelo, copia a página da rádio para a pasta
-# web do Icecast e inicia o servidor como usuário comum (o Icecast não roda como root).
+# Gera o icecast.xml a partir do modelo e inicia o servidor como usuário comum
+# (o Icecast não roda como root). A página da rádio agora é servida pelo Nginx.
 set -e
 WEBROOT=$(dirname "$(find /usr/share -name status-json.xsl | head -1)")
 ADMINROOT=$(dirname "$(find /usr/share -name listclients.xsl | head -1)")
@@ -16,8 +16,5 @@ sed -e "s|__SOURCE_PASSWORD__|${SOURCE_PASSWORD:-hackme}|" \
 chmod 644 "$CONF"
 chown -R nobody /var/log/icecast-radio
 
-# Página da rádio: http://localhost:8000/radio.html
-cp /web/* "$WEBROOT"/
-
-echo "[icecast] iniciando (página em http://localhost:8000/radio.html)"
+echo "[icecast] iniciando (status em http://localhost:8001)"
 exec su -s /bin/sh nobody -c "icecast -c $CONF"
