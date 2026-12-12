@@ -60,14 +60,6 @@ body {
   font-weight: bold;
 }
  
-.title .ico {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: radial-gradient(circle, #222 0 20%, #ddd 22% 45%, #888 48% 100%);
-  box-shadow: 0 0 0 1px #000;
-}
- 
 .title .sp { flex: 1; }
  
 .tb {
@@ -103,8 +95,8 @@ legend {
 }
  
 button.out {
-  min-height: 36px;
-  padding: 6px 14px;
+  min-height: 32px;
+  padding: 4px 18px;
   border: 0;
   color: #000;
   font: inherit;
