@@ -5,7 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Rádio Web UFPA</title>
 
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="./style.css" />
+
     <!-- hls.js: toca HLS em navegadores sem suporte nativo (Chrome, Firefox, Edge) -->
     <script src="./vendor/hls.light.min.js" defer></script>
     <!-- Código da página, dividido em módulos (ponto de partida: js/main.js) -->
@@ -13,61 +17,106 @@
   </head>
 
   <body>
-    <div class="radio">
-      <span id="selo" class="selo">● AO VIVO</span>
-      <h1 class="title">Rádio Web UFPA</h1>
-      <button id="botao">▶ Ouvir</button>
-      <p id="estado">PARADO</p>
+   <div class="win out">
 
-      <!-- Seletor de qualidade: automática (adaptativa) ou fixa -->
-      <label class="qualidade">
-        Qualidade
-        <select id="qualidade">
-          <option value="auto">Automática (adaptativa)</option>
-          <option value="128">AAC 128 kbps</option>
-          <option value="64">AAC 64 kbps</option>
-          <option value="32">AAC 32 kbps</option>
-          <option value="mp3">MP3 128 kbps · Icecast (sem adaptação)</option>
-        </select>
-      </label>
+      <div class="title">
+        <span class="ico"></span> RadioUFPA.exe <span class="sp"></span>
+        <button class="tb out" aria-label="Minimizar">_</button>
+        <button class="tb out" aria-label="Maximizar">□</button>
+        <button class="tb out" aria-label="Fechar">×</button>
+      </div>
 
-      <!-- Informações do player -->
-      <dl class="info">
-        <dt>Tocando</dt>
-        <dd id="atual">—</dd>
-        <dt>Buffer</dt>
-        <dd id="buffer">—</dd>
-        <dt>Latência</dt>
-        <dd id="latencia">—</dd>
-        <dt>Banda estimada</dt>
-        <dd id="banda">—</dd>
-      </dl>
+      <div class="menu">
+        <span><u>A</u>rquivo</span>
+        <span><u>E</u>ditar</span>
+        <span><u>E</u>xibir</span>
+        <span><u>O</u>pções</span>
+        <span>Aj<u>u</u>da</span>
+      </div>
 
-      <!-- Histórico: evidência do experimento -->
-      <section class="historico">
-        <h2>
-          Histórico
-          <button id="baixar" class="discreto">Baixar CSV</button>
-        </h2>
-        <!-- Resumo da sessão atual (uma sessão = um modo do seletor) -->
-        <dl class="info">
-          <dt>Travamentos</dt>
-          <dd id="r-travamentos">—</dd>
-          <dt>Tempo travado</dt>
-          <dd id="r-travado">—</dd>
-          <dt>Trocas de bitrate</dt>
-          <dd id="r-trocas">—</dd>
-          <dt>Bitrate médio</dt>
-          <dd id="r-bitrate">—</dd>
-          <dt>Latência média</dt>
-          <dd id="r-latencia">—</dd>
-          <dt>Dados recebidos</dt>
-          <dd id="r-dados">—</dd>
-        </dl>
-        <ol id="historico"></ol>
-      </section>
+      <fieldset>
+        <legend>Tocando agora</legend>
+        <div class="now">
+          <div class="gato in">
+            <img src="gato radio web.png" alt="Gato da Rádio Web UFPA">
+          </div>
 
-      <audio id="audio" preload="none"></audio>
+          <div class="info">
+            <h1>Rádio Web UFPA</h1>
+            <p class="sub">Transmissão ao vivo · Belém, Pará</p>
+            <span class="selo" id="selo"><i class="led"></i>AO VIVO</span>
+
+            <div class="ctrls">
+              <button class="out" id="botao">▶ Ouvir</button>
+              <label class="out like">
+                <input type="checkbox" aria-label="Curtir a rádio">
+                <i>♥</i> Curtir
+              </label>
+            </div>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Qualidade</legend>
+        <div class="q">
+          <label for="qualidade">Stream:</label>
+          <select id="qualidade">
+            <option value="auto">Automática (adaptativa)</option>
+            <option value="128">AAC 128 kbps</option>
+            <option value="64">AAC 64 kbps</option>
+            <option value="32">AAC 32 kbps</option>
+            <option value="mp3">MP3 128 kbps (Icecast)</option>
+          </select>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Conexão</legend>
+        <div class="lv in">
+          <table>
+            <thead><tr><th>Medida</th><th class="r">Valor</th></tr></thead>
+            <tbody id="now">
+              <tr><td>Tocando</td><td id="atual">—</td></tr>
+              <tr><td>Buffer</td><td id="buffer">—</td></tr>
+              <tr><td>Latência</td><td id="latencia">—</td></tr>
+              <tr><td>Banda estimada</td><td id="banda">—</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Histórico</legend>
+        <div class="hh">
+          <span>Sessão atual</span>
+          <button class="out" id="baixar">Baixar CSV…</button>
+        </div>
+        <div class="lv in">
+          <table>
+            <thead><tr><th>Medida</th><th class="r">Valor</th></tr></thead>
+            <tbody id="hist">
+              <tr><td>Travamentos</td><td id="r-travamentos">—</td></tr>
+              <tr><td>Tempo travado</td><td id="r-travado">—</td></tr>
+              <tr><td>Trocas de bitrate</td><td id="r-trocas">—</td></tr>
+              <tr><td>Bitrate médio</td><td id="r-bitrate">—</td></tr>
+              <tr><td>Latência média</td><td id="r-latencia">—</td></tr>
+              <tr><td>Dados recebidos</td><td id="r-dados">—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="rotulo">Eventos</p>
+        <ul class="log in" id="historico" aria-live="off"></ul>
+      </fieldset>
+
+      <div class="status">
+        <div class="well" id="estado">PARADO</div>
+      </div>
+
     </div>
+
+    <audio id="audio" preload="none"></audio>
+
+    <p class="foot">Rádio Web UFPA · 2026</p>
   </body>
 </html>
